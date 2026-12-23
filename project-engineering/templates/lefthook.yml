@@ -1,0 +1,14 @@
+# lefthook.yml — 本地提交/推送校验
+# 使用：安装 lefthook 后复制到仓库根目录并执行 `npx lefthook install`。
+# pnpm/yarn 项目把 npm run 替换为对应包管理器命令。
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      run: npm run format:check
+    - name: lint
+      run: npm run lint
+pre-push:
+  jobs:
+    - name: verify
+      run: npm run check
