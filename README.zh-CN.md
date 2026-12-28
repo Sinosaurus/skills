@@ -8,7 +8,7 @@
 
 | Skill | 用途 |
 | --- | --- |
-| [project-engineering](./project-engineering/SKILL.md) | 项目工程化与开源发布标准流程：TypeScript 工具链、测试、本地钩子、GitHub Actions CI、基于 `vitepress-theme-nova` 的文档站与 GitHub Pages、双语 README 与 GitHub About，以及基于 npm Trusted Publishing 的 tag 自动发版。 |
+| [project-engineering](./project-engineering/SKILL.md) | 项目工程化与开源发布标准流程：TypeScript 工具链、测试、本地钩子、GitHub Actions CI、基于 `vitepress-theme-nova` 的文档站与 GitHub Pages、双语 README 与 GitHub About、基于 npm Trusted Publishing 的 tag 自动发版，以及 npm 发布成功后默认非阻塞创建 GitHub Release。 |
 
 ## 使用方式
 

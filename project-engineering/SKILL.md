@@ -1,7 +1,7 @@
 ---
 name: project-engineering
-description: 新项目工程化与开源发布标准流程：配置 lint、格式化、类型检查、测试、本地推送校验与 GitHub Actions CI/CD；使用 vitepress-theme-nova 建设中文文档站并部署 GitHub Pages；维护英文默认 README、中文 README 与 GitHub About；配置 npm Trusted Publishing，通过本地构建、打 tag、推送触发自动发包。用于新建项目初始化、现有项目补齐工程化、搭建文档站或首次/后续 npm 发版。
-whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推送校验、配置 GitHub CI/CD、用 vitepress-theme-nova + GitHub Pages 部署文档、编写双语 README 和 About、配置 npm 自动发布，或准备发版、打 tag、发布 npm 包时加载。
+description: 新项目工程化与开源发布标准流程：配置 lint、格式化、类型检查、测试、本地推送校验与 GitHub Actions CI/CD；使用 vitepress-theme-nova 建设中文文档站并部署 GitHub Pages；维护英文默认 README、中文 README 与 GitHub About；配置 npm Trusted Publishing，通过本地构建、打 tag、推送触发自动发包，并在发布成功后默认非阻塞创建 GitHub Release。用于新建项目初始化、现有项目补齐工程化、搭建文档站或首次/后续 npm 发版。
+whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推送校验、配置 GitHub CI/CD、用 vitepress-theme-nova + GitHub Pages 部署文档、编写双语 README 和 About、配置 npm 自动发布，或准备发版、打 tag、发布 npm 包或生成 GitHub Release 时加载。
 ---
 
 # 项目工程化标准流程
@@ -20,6 +20,7 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 | 文档 | 中文 VitePress + `vitepress-theme-nova`，GitHub Pages 部署；项目站点 `base: '/<repo>/'` |
 | README 与 About | 根 `README.md` 用英文；`README.zh-CN.md` 为中文；两者顶部互链；GitHub About 用英文 description，homepage 指向文档站，topics 用英文小写 |
 | npm 发布 | 公共包用 npm Trusted Publishing（GitHub Actions OIDC）；本地只做检查、版本提交、tag 和推送，发布由 tag 触发的 workflow 完成 |
+| GitHub Release | npm 发布成功后默认尝试创建对应版本的 Release（自动生成 notes，预发布标 prerelease，纯库不附构建产物）；失败不阻塞 npm 发布主流程，可单独补建 |
 
 这些是默认值，不是覆盖既有约定的理由。先识别仓库现状，再补齐缺口。
 
@@ -29,6 +30,7 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 - **外部写入需要授权**：创建仓库、改 GitHub About/Pages/保护规则、首次配置 npm Trusted Publisher、push、打 tag 发布都属于外部变更。用户明确要求“完成全流程/发布”时可执行相应步骤；只有“生成配置”时停在本地并列出待执行项。不要因一次授权就擅自改无关仓库、改仓库可见性或删除 secret。
 - **秘密不落盘**：不提交 `NPM_TOKEN`、npm 登录凭据、PAT 或验证码。npm 自动发布优先纯 OIDC；首次发布遇到 bootstrap 时按参考文档处理，完成后不留下长期 token。
 - **本地通过不等于已发布**：发布态只以 npm registry 可查询/可安装、workflow 成功、Pages 实际可访问为准。npm 新版本上线可能延迟数分钟，不要立即重复发布。
+- **GitHub Release 默认但不阻塞**：npm 发布成功后默认尝试创建 GitHub Release，作为可读的版本说明页；它不是 npm 发布的前置条件。Release 创建失败不使 npm 发布 job 失败，不回滚已发布版本，也不重复发布同版本；保留为可单独补建的后续动作。
 - **真实构建**：用项目真实构建和真实页面/包验证，不用 mock 结果代替。
 - **默认中文沟通**，命令、标识符、错误原文保持原样；代码注释和文档使用中文（README 英文版除外）。
 
@@ -84,17 +86,17 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 1. 先完善 `package.json`：`name`、`version`、`description`、`license`、`repository`、`homepage`、`bugs`、`engines`、`files`；需要编译的包配置 `prepack` 并确认 tarball 只包含运行所需文件。用 `npm pack --dry-run --json` 和真实 pack 检查内容，再在临时目录安装该 tarball 做冒烟测试。
 2. **首次发包是 bootstrap**：Trusted Publisher 需要包已存在才能配置；通过已认证维护者在本地做一次 `npm publish --access public`（或经用户同意的安全 bootstrap 方式）创建包。不要为此把长期 token 写入仓库；如临时创建 automation token，完成配置后按用户授权吊销。
 3. 在 npm 包页面 Settings → Publishing access / Trusted Publisher 中授权 GitHub Actions：填写仓库 owner、repo、workflow 文件名（如 `publish-npm.yml`），环境名仅在 workflow 真的配置了 environment 时填写。确认包 publishConfig/发布目标为公共 npm registry；GitHub 仓库为公共仓库才能得到标准 provenance 自动发布流程。
-4. 将 [templates/workflows/publish-npm.yml](templates/workflows/publish-npm.yml) 复制为 `.github/workflows/publish-npm.yml`（Trusted Publisher 里填同一个文件名）。workflow 需要 `permissions: contents: read` 与 `id-token: write`，使用 `npm publish --provenance --access public`；不依赖 `NPM_TOKEN` secret。
-5. 后续发版顺序：更新版本号（`package.json` 与 lockfile、文档中固定版本示例）→ 本地 `npm run check` + `npm pack --dry-run` → 提交版本变更 → 创建与版本一致且带 `v` 前缀的 tag → 推送 main 再推送 tag → 等 CI 重跑检查、校验 tag/version、OIDC 发布成功。
-6. 发布后读回 registry 版本/tag、provenance 与临时安装结果；记录 release run URL。需要 `--tag next` 的预发布或 monorepo 多包发布按参考文档调整，不要默认把预发布推成 `latest`。
+4. 将 [templates/workflows/publish-npm.yml](templates/workflows/publish-npm.yml) 复制为 `.github/workflows/publish-npm.yml`（Trusted Publisher 里填同一个文件名）。`publish` job 需要 `contents: read` 与 `id-token: write`，使用 `npm publish --provenance --access public`；不依赖 `NPM_TOKEN` secret。模板另含 `github-release` job：只授予 `contents: write`，通过 `needs: publish` 在 npm 发布成功后运行，用 `gh release create --verify-tag --generate-notes` 创建对应 Release，预发布自动加 `--prerelease`；`continue-on-error: true` 让 Release 失败不阻塞主流程。保留这个默认 job；已有 Release 自动化时优先复用，并确保其失败不阻塞 npm 发布。
+5. 后续发版顺序：更新版本号（`package.json` 与 lockfile、文档中固定版本示例）→ 本地 `npm run check` + `npm pack --dry-run` → 提交版本变更 → 创建与版本一致且带 `v` 前缀的 tag → 推送 main 再推送 tag → 等 CI 重跑检查、校验 tag/version、OIDC 发布成功，随后 `github-release` job 默认尝试创建 GitHub Release。
+6. 发布后读回 registry 版本/tag、provenance 与临时安装结果；记录发布 run URL。GitHub Release 还要用 `gh release view <tag>` 核对存在、预发布标记和说明；若 Release job 失败，按参考文档单独补建，不重跑 npm publish。需要 `--tag next` 的预发布或 monorepo 多包发布按参考文档调整，不要默认把预发布推成 `latest`。
 
 ## 完成前自检
 
 - [ ] 没有破坏或覆盖用户已有配置；没有把秘密写入仓库或输出到日志。
 - [ ] 脚本真实执行；`npm run check`、文档构建、打包冒烟均通过，或明确列出未通过项。
-- [ ] CI、文档部署、npm 发布 workflow 语法有效，触发条件/权限/Node 版本/包管理器匹配项目。
+- [ ] CI、文档部署、npm 发布 workflow 语法有效，触发条件/权限/Node 版本/包管理器匹配项目；npm 发布模板默认包含非阻塞的 GitHub Release job。
 - [ ] 文档站可访问、About homepage 与真实文档 URL 一致，README 两种语言互相链接且无占位符。
-- [ ] 若用户要求发布：npm registry 已出现目标版本，workflow 成功，实际安装/`--version`/核心命令冒烟通过，tag 指向正确提交。
+- [ ] 若用户要求发布：npm registry 已出现目标版本，npm 发布 job 成功，实际安装/`--version`/核心命令冒烟通过，tag 指向正确提交；GitHub Release 已读回，若创建失败则明确记录且不影响 npm 发布结论。
 - [ ] 向用户汇报做了什么、真实验证证据、仓库/网站/npm 链接，以及仍待用户操作的外部件（若有）。
 
 ## 参考与模板
@@ -102,5 +104,5 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 - [工程化基线与 CI](references/engineering-baseline.md)
 - [vitepress-theme-nova + GitHub Pages](references/github-pages-theme-nova.md)
 - [双语 README 与 GitHub About](references/readme-about-bilingual.md)
-- [npm Trusted Publishing 与发版](references/npm-trusted-publishing.md)
-- [CI 模板](templates/workflows/ci.yml) / [Pages 部署模板](templates/workflows/deploy-docs.yml) / [npm 发布模板](templates/workflows/publish-npm.yml) / [lefthook 模板](templates/lefthook.yml)
+- [npm Trusted Publishing 与发版（含默认非阻塞 GitHub Release）](references/npm-trusted-publishing.md)
+- [CI 模板](templates/workflows/ci.yml) / [Pages 部署模板](templates/workflows/deploy-docs.yml) / [npm 发布与 GitHub Release 模板](templates/workflows/publish-npm.yml) / [lefthook 模板](templates/lefthook.yml)

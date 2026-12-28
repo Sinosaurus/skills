@@ -2,6 +2,7 @@ name: Publish npm Package
 
 # 首次发布需先创建 npm 包并在 npm 配置 Trusted Publisher；
 # 本 workflow 使用 GitHub OIDC，不依赖 NPM_TOKEN secret。
+# npm 发布成功后默认尝试创建 GitHub Release；该 job 非阻塞，失败不影响 npm 发布结论。
 on:
   push:
     tags:
@@ -42,3 +43,28 @@ jobs:
 
       - name: Publish to npm
         run: npm publish --provenance --access public
+
+  github-release:
+    name: Create GitHub Release (non-blocking)
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    # 仅 Release job 需要写 contents，不把 id-token: write 继承给本 job。
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists; skipping."
+            exit 0
+          fi
+          args=(--verify-tag --title "$TAG" --generate-notes)
+          if [[ "${TAG#v}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}"
