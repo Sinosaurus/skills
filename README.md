@@ -8,7 +8,7 @@ Reusable DeepSeek Harness skills maintained by Sinosaurus. Each skill is a self-
 
 | Skill | What it covers |
 | --- | --- |
-| [project-engineering](./project-engineering/SKILL.md) | Project engineering and open-source release workflow: TypeScript tooling, tests, local hooks, GitHub Actions CI, a VitePress documentation site with `vitepress-theme-nova`, GitHub Pages, bilingual README and GitHub About, npm Trusted Publishing with tag-triggered releases, and a non-blocking GitHub Release after successful npm publication. |
+| [project-engineering](./project-engineering/SKILL.md) | Project engineering and open-source release workflow: TypeScript tooling, tests, local hooks, GitHub Actions CI, a VitePress documentation site with `vitepress-theme-nova`, GitHub Pages, bilingual README and GitHub About, a required CHANGELOG entry before npm publication, npm Trusted Publishing through the `release` GitHub Environment with tag-triggered releases, and a non-blocking GitHub Release whose notes come from the CHANGELOG entry after successful npm publication. |
 
 ## Usage
 

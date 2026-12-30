@@ -1,7 +1,7 @@
 ---
 name: project-engineering
-description: 新项目工程化与开源发布标准流程：配置 lint、格式化、类型检查、测试、本地推送校验与 GitHub Actions CI/CD；使用 vitepress-theme-nova 建设中文文档站并部署 GitHub Pages；维护英文默认 README、中文 README 与 GitHub About；配置 npm Trusted Publishing，通过本地构建、打 tag、推送触发自动发包，并在发布成功后默认非阻塞创建 GitHub Release。用于新建项目初始化、现有项目补齐工程化、搭建文档站或首次/后续 npm 发版。
-whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推送校验、配置 GitHub CI/CD、用 vitepress-theme-nova + GitHub Pages 部署文档、编写双语 README 和 About、配置 npm 自动发布，或准备发版、打 tag、发布 npm 包或生成 GitHub Release 时加载。
+description: 新项目工程化与开源发布标准流程：配置 lint、格式化、类型检查、测试、本地推送校验与 GitHub Actions CI/CD；使用 vitepress-theme-nova 建设中文文档站并部署 GitHub Pages；维护英文默认 README、中文 README 与 GitHub About；维护 CHANGELOG 并在发布前强制校验；配置 npm Trusted Publishing，通过 GitHub Environment `release`、本地构建、打 tag、推送触发自动发包，发布成功后默认非阻塞创建使用 CHANGELOG 版本说明的 GitHub Release。用于新建项目初始化、现有项目补齐工程化、搭建文档站或首次/后续 npm 发版。
+whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推送校验、配置 GitHub CI/CD、用 vitepress-theme-nova + GitHub Pages 部署文档、编写双语 README 和 About、维护 CHANGELOG、配置 npm 自动发布，或准备发版、打 tag、发布 npm 包或生成 GitHub Release 时加载。
 ---
 
 # 项目工程化标准流程
@@ -19,8 +19,9 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 | CI | GitHub Actions：分支 push 与 PR 触发，安装依赖后执行 `npm run check` |
 | 文档 | 中文 VitePress + `vitepress-theme-nova`，GitHub Pages 部署；项目站点 `base: '/<repo>/'` |
 | README 与 About | 根 `README.md` 用英文；`README.zh-CN.md` 为中文；两者顶部互链；GitHub About 用英文 description，homepage 指向文档站，topics 用英文小写 |
-| npm 发布 | 公共包用 npm Trusted Publishing（GitHub Actions OIDC）；本地只做检查、版本提交、tag 和推送，发布由 tag 触发的 workflow 完成 |
-| GitHub Release | npm 发布成功后默认尝试创建对应版本的 Release（自动生成 notes，预发布标 prerelease，纯库不附构建产物）；失败不阻塞 npm 发布主流程，可单独补建 |
+| npm 发布 | 公共包用 npm Trusted Publishing（GitHub Actions OIDC）；发布 job 使用 GitHub Environment `release`，与 npm Trusted Publisher 的 Environment name 一致；本地只做检查、版本提交、tag 和推送，发布由 tag 触发的 workflow 完成 |
+| 更新日志 | 根目录维护 `CHANGELOG.md`（Keep a Changelog 风格）；每次用户可见改动先记入 `[Unreleased]`，发版时归档为目标版本段落；发布前自动校验，缺失、重复、日期非法或内容为空都会阻止 npm publish |
+| GitHub Release | npm 发布成功后默认尝试创建对应版本的 Release，说明直接取自 `CHANGELOG.md` 的目标版本段落（预发布标 prerelease，纯库不附构建产物）；失败不阻塞 npm 发布主流程，可单独补建 |
 
 这些是默认值，不是覆盖既有约定的理由。先识别仓库现状，再补齐缺口。
 
@@ -30,7 +31,8 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 - **外部写入需要授权**：创建仓库、改 GitHub About/Pages/保护规则、首次配置 npm Trusted Publisher、push、打 tag 发布都属于外部变更。用户明确要求“完成全流程/发布”时可执行相应步骤；只有“生成配置”时停在本地并列出待执行项。不要因一次授权就擅自改无关仓库、改仓库可见性或删除 secret。
 - **秘密不落盘**：不提交 `NPM_TOKEN`、npm 登录凭据、PAT 或验证码。npm 自动发布优先纯 OIDC；首次发布遇到 bootstrap 时按参考文档处理，完成后不留下长期 token。
 - **本地通过不等于已发布**：发布态只以 npm registry 可查询/可安装、workflow 成功、Pages 实际可访问为准。npm 新版本上线可能延迟数分钟，不要立即重复发布。
-- **GitHub Release 默认但不阻塞**：npm 发布成功后默认尝试创建 GitHub Release，作为可读的版本说明页；它不是 npm 发布的前置条件。Release 创建失败不使 npm 发布 job 失败，不回滚已发布版本，也不重复发布同版本；保留为可单独补建的后续动作。
+- **更新日志是发布门禁**：每个待发布版本都必须有非空的 `CHANGELOG.md` 版本段落；发布 workflow 在 `npm publish` 前执行校验，不能为绕过缺失的日志而跳过检查直接发布。日常改动先写入 `[Unreleased]`，发版时归档为 `## [x.y.z] - YYYY-MM-DD`。
+- **GitHub Release 默认但不阻塞**：npm 发布成功后默认尝试创建 GitHub Release，作为可读的版本说明页，并直接使用 `CHANGELOG.md` 的对应版本段落作为 notes；Release 创建失败不使 npm 发布 job 失败，不回滚已发布版本，也不重复发布同版本，保留为可单独补建的后续动作。它与严格的更新日志门禁是两件事。
 - **真实构建**：用项目真实构建和真实页面/包验证，不用 mock 结果代替。
 - **默认中文沟通**，命令、标识符、错误原文保持原样；代码注释和文档使用中文（README 英文版除外）。
 
@@ -85,16 +87,18 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 
 1. 先完善 `package.json`：`name`、`version`、`description`、`license`、`repository`、`homepage`、`bugs`、`engines`、`files`；需要编译的包配置 `prepack` 并确认 tarball 只包含运行所需文件。用 `npm pack --dry-run --json` 和真实 pack 检查内容，再在临时目录安装该 tarball 做冒烟测试。
 2. **首次发包是 bootstrap**：Trusted Publisher 需要包已存在才能配置；通过已认证维护者在本地做一次 `npm publish --access public`（或经用户同意的安全 bootstrap 方式）创建包。不要为此把长期 token 写入仓库；如临时创建 automation token，完成配置后按用户授权吊销。
-3. 在 npm 包页面 Settings → Publishing access / Trusted Publisher 中授权 GitHub Actions：填写仓库 owner、repo、workflow 文件名（如 `publish-npm.yml`），环境名仅在 workflow 真的配置了 environment 时填写。确认包 publishConfig/发布目标为公共 npm registry；GitHub 仓库为公共仓库才能得到标准 provenance 自动发布流程。
-4. 将 [templates/workflows/publish-npm.yml](templates/workflows/publish-npm.yml) 复制为 `.github/workflows/publish-npm.yml`（Trusted Publisher 里填同一个文件名）。`publish` job 需要 `contents: read` 与 `id-token: write`，使用 `npm publish --provenance --access public`；不依赖 `NPM_TOKEN` secret。模板另含 `github-release` job：只授予 `contents: write`，通过 `needs: publish` 在 npm 发布成功后运行，用 `gh release create --verify-tag --generate-notes` 创建对应 Release，预发布自动加 `--prerelease`；`continue-on-error: true` 让 Release 失败不阻塞主流程。保留这个默认 job；已有 Release 自动化时优先复用，并确保其失败不阻塞 npm 发布。
-5. 后续发版顺序：更新版本号（`package.json` 与 lockfile、文档中固定版本示例）→ 本地 `npm run check` + `npm pack --dry-run` → 提交版本变更 → 创建与版本一致且带 `v` 前缀的 tag → 推送 main 再推送 tag → 等 CI 重跑检查、校验 tag/version、OIDC 发布成功，随后 `github-release` job 默认尝试创建 GitHub Release。
-6. 发布后读回 registry 版本/tag、provenance 与临时安装结果；记录发布 run URL。GitHub Release 还要用 `gh release view <tag>` 核对存在、预发布标记和说明；若 Release job 失败，按参考文档单独补建，不重跑 npm publish。需要 `--tag next` 的预发布或 monorepo 多包发布按参考文档调整，不要默认把预发布推成 `latest`。
+3. 在仓库 Settings → Environments 创建名为 `release` 的 GitHub Environment；建议把 Deployment branches and tags 限制为只允许匹配 `v*` 的 tag，需要人工复核时再配置 Required reviewers（发布 job 会等待审批）。即使直接推 tag 也让 GitHub 自动建出了未保护的 `release`，也应补齐规则。
+4. 在 npm 包页面 Settings → Publishing access / Trusted Publisher 中授权 GitHub Actions：填写仓库 owner、repo、workflow 文件名 `publish-npm.yml`，Environment name 填 `release`（大小写一致）。确认包 publishConfig/发布目标为公共 npm registry；GitHub 仓库为公共仓库才能得到标准 provenance 自动发布流程。已有项目从旧模板升级时，必须同时加 workflow environment、配置同名 GitHub Environment、改 npm 的 Environment name，再发布，否则 OIDC 会因环境声明不匹配而失败。
+5. 将 [templates/workflows/publish-npm.yml](templates/workflows/publish-npm.yml) 复制为 `.github/workflows/publish-npm.yml`（Trusted Publisher 里填同一个文件名），将 [templates/scripts/release-changelog.mjs](templates/scripts/release-changelog.mjs) 复制为 `scripts/release-changelog.mjs`，并从 [templates/CHANGELOG.md](templates/CHANGELOG.md) 建立根目录 `CHANGELOG.md`（首次发布前先补齐首个版本段落）。`publish` job 使用 `environment: release`，需要 `contents: read` 与 `id-token: write`，依次执行 tag/version 校验、CHANGELOG 目标版本校验，再执行 `npm publish --provenance --access public`；不依赖 `NPM_TOKEN` secret。模板另含 `github-release` job：只授予 `contents: write`，通过 `needs: publish` 在 npm 发布成功后运行，checkout 后用 `release-changelog.mjs notes` 提取版本段落并以 `--notes-file` 创建对应 Release，预发布自动加 `--prerelease`；`continue-on-error: true` 让 Release 失败不阻塞主流程。保留这个默认 job；已有 Release 自动化时优先复用，并确保其失败不阻塞 npm 发布。
+6. 后续发版顺序：确认日常改动已写入 `CHANGELOG.md` 的 `[Unreleased]`，发版时把该段落归档为 `## [x.y.z] - YYYY-MM-DD` 并在顶部保留空的 `[Unreleased]` → 更新版本号（`package.json` 与 lockfile、文档中固定版本示例）→ 本地 `npm run check`、`node scripts/release-changelog.mjs check`、`npm pack --dry-run` → 提交版本变更 → 创建与版本一致且带 `v` 前缀的 tag → 推送 main 再推送 tag → 等 CI 重跑检查、校验 tag/version 与 CHANGELOG、OIDC 发布成功，随后 `github-release` job 默认尝试用 CHANGELOG 段落创建 GitHub Release。需要更新日志的变更在 PR/提交阶段就应补齐，不要等到发布失败后才补写；补写后先通过检查再发版。
+7. 发布后读回 registry 版本/tag、provenance 与临时安装结果；记录发布 run URL。GitHub Release 还要用 `gh release view <tag> --json body` 核对存在、预发布标记和说明确来自目标版本段落；若 Release job 失败，按参考文档单独补建，不重跑 npm publish。需要 `--tag next` 的预发布或 monorepo 多包发布按参考文档调整，不要默认把预发布推成 `latest`。
 
 ## 完成前自检
 
 - [ ] 没有破坏或覆盖用户已有配置；没有把秘密写入仓库或输出到日志。
 - [ ] 脚本真实执行；`npm run check`、文档构建、打包冒烟均通过，或明确列出未通过项。
-- [ ] CI、文档部署、npm 发布 workflow 语法有效，触发条件/权限/Node 版本/包管理器匹配项目；npm 发布模板默认包含非阻塞的 GitHub Release job。
+- [ ] CI、文档部署、npm 发布 workflow 语法有效，触发条件/权限/Node 版本/包管理器匹配项目；npm 发布 job 使用 `release` 环境且与 npm Trusted Publisher 的 Environment name 一致；模板默认包含 CHANGELOG 发布前校验、基于版本段落生成 notes 的非阻塞 GitHub Release job。
+- [ ] `CHANGELOG.md` 有目标版本的非空段落和合法的 `YYYY-MM-DD` 日期，`node scripts/release-changelog.mjs check` 通过。
 - [ ] 文档站可访问、About homepage 与真实文档 URL 一致，README 两种语言互相链接且无占位符。
 - [ ] 若用户要求发布：npm registry 已出现目标版本，npm 发布 job 成功，实际安装/`--version`/核心命令冒烟通过，tag 指向正确提交；GitHub Release 已读回，若创建失败则明确记录且不影响 npm 发布结论。
 - [ ] 向用户汇报做了什么、真实验证证据、仓库/网站/npm 链接，以及仍待用户操作的外部件（若有）。
@@ -104,5 +108,5 @@ whenToUse: 用户要求新建项目工程化、配置 lint/格式化/测试/推�
 - [工程化基线与 CI](references/engineering-baseline.md)
 - [vitepress-theme-nova + GitHub Pages](references/github-pages-theme-nova.md)
 - [双语 README 与 GitHub About](references/readme-about-bilingual.md)
-- [npm Trusted Publishing 与发版（含默认非阻塞 GitHub Release）](references/npm-trusted-publishing.md)
-- [CI 模板](templates/workflows/ci.yml) / [Pages 部署模板](templates/workflows/deploy-docs.yml) / [npm 发布与 GitHub Release 模板](templates/workflows/publish-npm.yml) / [lefthook 模板](templates/lefthook.yml)
+- [npm Trusted Publishing、CHANGELOG 门禁与发版（含默认非阻塞 GitHub Release）](references/npm-trusted-publishing.md)
+- [CI 模板](templates/workflows/ci.yml) / [Pages 部署模板](templates/workflows/deploy-docs.yml) / [npm 发布与 GitHub Release 模板](templates/workflows/publish-npm.yml) / [CHANGELOG 模板](templates/CHANGELOG.md) / [发布日志校验脚本](templates/scripts/release-changelog.mjs) / [lefthook 模板](templates/lefthook.yml)

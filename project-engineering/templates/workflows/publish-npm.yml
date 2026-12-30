@@ -3,6 +3,7 @@ name: Publish npm Package
 # 首次发布需先创建 npm 包并在 npm 配置 Trusted Publisher；
 # 本 workflow 使用 GitHub OIDC，不依赖 NPM_TOKEN secret。
 # npm 发布成功后默认尝试创建 GitHub Release；该 job 非阻塞，失败不影响 npm 发布结论。
+# CHANGELOG.md 必须在发布前包含目标版本段落；官方 Release 说明直接取自该段落。
 on:
   push:
     tags:
@@ -15,6 +16,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # 与 npm Trusted Publisher 的 Environment name 保持一致；
+    # 在仓库 Settings → Environments 为 release 配置部署保护规则。
+    environment: release
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -41,6 +45,9 @@ jobs:
             exit 1
           fi
 
+      - name: Verify CHANGELOG has release notes
+        run: node scripts/release-changelog.mjs check "$GITHUB_REF_NAME"
+
       - name: Publish to npm
         run: npm publish --provenance --access public
 
@@ -54,6 +61,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare release notes from CHANGELOG
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release-changelog.mjs notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,7 +80,7 @@ jobs:
             echo "GitHub Release $TAG already exists; skipping."
             exit 0
           fi
-          args=(--verify-tag --title "$TAG" --generate-notes)
+          args=(--verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md")
           if [[ "${TAG#v}" == *-* ]]; then
             args+=(--prerelease)
           fi
